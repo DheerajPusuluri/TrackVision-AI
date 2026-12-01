@@ -1,0 +1,7 @@
+tracker_type: bytetrack
+track_high_thresh: 0.25
+track_low_thresh: 0.1 # Keep >= LocalTracker confidence_threshold to retain low-score matches
+new_track_thresh: 0.25
+track_buffer: 45 # 1.5 seconds at the 30 FPS sample rate; tune for occlusion duration
+match_thresh: 0.8 # Maximum association cost; lowering makes matching stricter
+fuse_score: true
