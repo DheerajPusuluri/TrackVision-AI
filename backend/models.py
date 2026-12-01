@@ -21,7 +21,7 @@ class ObservationEvent(BaseModel):
     camera_id: str
     timestamp_utc: datetime = Field(default_factory=utc_now)
     local_track_id: int
-    bbox_xyxy: list[float]
+    bbox_xyxy: list[float] = Field(min_length=4, max_length=4)
     detector_confidence: float = Field(ge=0, le=1)
     frame_id: int
     appearance_embedding: Optional[list[float]] = None
