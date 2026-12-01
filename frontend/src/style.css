@@ -1,0 +1,103 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #0b1120;
+  color: #e5e7eb;
+  font-family: Inter, Segoe UI, Arial, sans-serif;
+}
+
+.app { min-height: 100vh; }
+
+.topbar {
+  height: 78px;
+  padding: 0 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #111a2c;
+  border-bottom: 1px solid #26334a;
+}
+
+.brand { display: flex; align-items: center; gap: 13px; }
+.brand-icon {
+  background: #2563eb;
+  color: white;
+  padding: 12px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+.brand h1 { font-size: 18px; margin: 0; }
+.brand p { margin: 4px 0 0; color: #8492a9; font-size: 12px; }
+
+.system-status, .live-label {
+  color: #4ade80;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #4ade80;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+
+.dashboard { max-width: 1400px; margin: auto; padding: 38px 5%; }
+.welcome { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.eyebrow { color: #60a5fa; font-size: 11px; letter-spacing: 2px; font-weight: 700; }
+.welcome h2 { font-size: 28px; margin: 8px 0; }
+.welcome p { color: #94a3b8; font-size: 14px; }
+.live-label { background: #12352c; padding: 10px 14px; border-radius: 6px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 32px 0 40px; }
+.stat-card, .camera-card, .events-panel {
+  background: #111a2c;
+  border: 1px solid #26334a;
+  border-radius: 10px;
+}
+.stat-card { padding: 22px; }
+.stat-card span, .stat-card small { display: block; color: #94a3b8; font-size: 13px; }
+.stat-card strong { display: block; font-size: 30px; margin: 12px 0 5px; }
+
+.section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.section-heading h3 { margin: 0 0 6px; font-size: 17px; }
+.section-heading p { color: #8492a9; margin: 0; font-size: 12px; }
+.camera-count { font-size: 11px; color: #94a3b8; }
+
+.camera-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+.camera-preview {
+  height: 190px;
+  background: #080e1a;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 12px;
+}
+.preview-icon { font-size: 28px; }
+.offline-label { font-size: 10px; color: #f87171; letter-spacing: 1px; }
+.camera-info { padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+.camera-info strong, .camera-info small { display: block; }
+.camera-info small { color: #8492a9; margin-top: 5px; }
+.offline-dot { color: #f87171; font-size: 12px; }
+
+.events-panel { padding: 20px; margin-top: 30px; }
+.empty-events {
+  border-top: 1px solid #26334a;
+  padding: 25px 10px 10px;
+  color: #8492a9;
+  text-align: center;
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .stats, .camera-grid { grid-template-columns: 1fr; }
+  .welcome { align-items: flex-start; flex-direction: column; }
+  .welcome h2 { font-size: 23px; }
+  .system-status { font-size: 9px; }
+}
