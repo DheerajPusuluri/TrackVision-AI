@@ -33,20 +33,15 @@ ai_engine/
   detector.py
   local_tracker.py
   observation.py
+  video_processor.py
+  visualizer.py
   requirements.txt
   tests/
     test_detector.py
     test_local_tracker.py
     test_observation.py
-  tests/test_detector.py
-backend/
-  camera_manager.py
-  camera_reader.py
-  event_manager.py
-  global_matcher.py
-  main.py
-  models.py
-  topology.py
+    test_video_processor.py
+  tracking_demo.py
 config/
 docs/
   event-contract.md
@@ -55,7 +50,7 @@ frontend/
 sample-videos/
 ```
 
-`local_tracker.py` implements camera-specific ByteTrack and BoT-SORT tracking; `tracking_demo.py` processes a prerecorded video and saves annotated output. `observation.py` converts local tracks into JSON-serializable observations. The proposed observation contract still needs confirmation from both developers. No dedicated `video_processor.py`, crop extractor, or feature extractor is present. Backend/frontend integration is not verified here. `docs/event-contract.md` is an existing placeholder; this handoff does not replace it.
+`local_tracker.py` implements camera-specific ByteTrack and experimental BoT-SORT tracking. `video_processor.py` processes one prerecorded video for one configured camera, saves an annotated video and local observation JSON, and does not send HTTP requests. Person crop extraction and end-to-end backend integration remain separate work.
 
 ## 5. Git branching workflow
 
@@ -76,7 +71,7 @@ sample-videos/
 | OpenCV, NumPy | Frame/image handling | Installed in `.venv`; OpenCV is used by the detector's caller. |
 | Ultralytics YOLO11n | Person detection | Implemented and exercised with pretrained weights. |
 | PyTorch | YOLO runtime | Installed in `.venv` as CPU build. |
-| ByteTrack | Per-camera tracking | Planned; not yet integrated. |
+| ByteTrack | Per-camera tracking | Implemented and covered by AI tests; BoT-SORT + native ReID is experimental. |
 | FastAPI, WebSocket | Backend API and communication | Listed in `backend/requirements.txt`; runtime behavior not verified in this handoff. |
 | React + TypeScript | Dashboard | Declared in `frontend/package.json`; build/runtime not verified in this handoff. |
 
@@ -91,15 +86,15 @@ video frame -> person detector -> camera-specific local tracker
             -> observation
 ```
 
-Use independent tracker state per camera. A local track ID is meaningful only with its camera ID. `Observation.to_dict()` includes the proposed JSON fields and leaves `appearance_embedding` null; do not assign global IDs in `ai_engine/`.
+`VideoProcessor` processes one selected camera (`CAM_01`–`CAM_04`) and uses the existing detector, tracker, observation, and visualizer interfaces. It writes observations locally as JSON; HTTP transmission remains a separate integration layer. A local track ID is meaningful only with its camera ID. `Observation.to_dict()` leaves `appearance_embedding` null; do not assign global IDs in `ai_engine/`.
 
 ## 8. Backend architecture
 
-Person 2 owns the FastAPI/WebSocket boundary, camera orchestration, global ID assignment, final cross-camera association, and frontend integration. Existing backend source files are present, but this document does not assert that these components are complete or define their current interfaces. Confirm the transport and message handling with Person 2 before implementation.
+Person 2 owns camera orchestration, global ID assignment, final cross-camera association, and frontend integration. The confirmed observation upload endpoint is HTTP `POST /api/observations`; `/ws/events` is for backend-to-client broadcasts, not AI uploads. The video processor does not hardcode a backend URL or implement transmission.
 
 ## 9. Observation JSON contract
 
-> **Proposed — not yet confirmed by both developers.** Treat this as a discussion baseline, not a finalized API.
+> **Confirmed core contract:** Person 2 confirmed the event type, UTC timestamp, camera IDs, camera-scoped local IDs, and HTTP upload route. The processor currently serializes the following fields; confirm any remaining field semantics with Person 2 before full integration.
 
 ```json
 {
@@ -115,21 +110,22 @@ Person 2 owns the FastAPI/WebSocket boundary, camera orchestration, global ID as
 ```
 
 - Person 1 generates one observation per tracked person per processed frame; Person 2 consumes it.
+- Upload observations with HTTP `POST /api/observations`. Do not use `/ws/events` for AI uploads.
 - `camera_id` scopes `local_track_id`. Identical local ID numbers from different cameras do **not** identify the same person.
 - Person 2 assigns global tracking IDs and decides whether a cross-camera association is valid. Ambiguous matches remain unresolved.
-- `timestamp_utc` is UTC; the exact producer and `frame_id` semantics need agreement.
-- `appearance_embedding` is optional and should be `null` when unavailable. Its encoding and use require agreement before enabling it.
-- Confirm that boxes are source-frame pixel coordinates in `[x1, y1, x2, y2]` order and agree on any normalization/conversion at the backend boundary.
+- `timestamp_utc` is ISO 8601 UTC. `VideoProcessor` currently uses UTC timestamps and zero-based `frame_id` values.
+- `bbox_xyxy` is serialized as source-frame pixel coordinates in `[x1, y1, x2, y2]` order.
+- `appearance_embedding` is `null` when unavailable; no embedding is generated by the observation module.
 
 ## 10. Integration workflow
 
-1. Person 1 implements and tests the AI stages, then emits observations conforming to the confirmed schema.
-2. Both developers confirm the event transport, envelope, and camera/frame metadata before wiring the producer to the consumer.
-3. Person 2 consumes observations and owns global ID assignment and cross-camera decisions.
+1. Person 1 runs `VideoProcessor` for one camera and verifies the annotated video and local JSON output.
+2. A separate integration layer uploads observations with HTTP `POST /api/observations`; no backend URL is embedded in the video processor.
+3. Person 2 owns global ID assignment and cross-camera decisions; `/ws/events` remains backend-to-client.
 4. Test with two prerecorded videos, verifying independent local tracker state and backend handling of observations.
 5. Keep uncertain cross-camera associations unresolved; do not equate appearance similarity with identity.
 
-**Decisions to confirm with Person 2:** exact field names/types and nullability; camera ID format; timestamp and frame ID ownership/semantics; bbox coordinate convention; transport/message envelope; embedding serialization and whether ReID is in scope.
+**Still confirm during integration:** backend expectations for zero-based `frame_id`, bounding-box pixel coordinates, and whether/when appearance embeddings should be added.
 
 ## 11. Environment setup
 
@@ -141,7 +137,7 @@ py -3.11 -m venv .venv
 python -m pip install -r ai_engine\requirements.txt
 ```
 
-The current `.venv` is Python 3.11.9 and has the AI requirements installed. On first YOLO use, Ultralytics may download `yolo11n.pt`; keep model weights out of Git. Backend and frontend use separate manifests (`backend/requirements.txt` and `frontend/package.json`); their environments are managed by Person 2.
+The current `.venv` is Python 3.11.9 and has the AI requirements installed. On first YOLO use, Ultralytics may download `yolo11n.pt`; this POC is also using a local weights file. Backend and frontend use separate manifests (`backend/requirements.txt` and `frontend/package.json`); their environments are managed by Person 2.
 
 ## 12. Commands to run and test the AI engine
 
@@ -157,7 +153,13 @@ Run the current detector on a local image (replace the path with an existing ima
 python -c "import cv2; from ai_engine.detector import PersonDetector; frame=cv2.imread(r'C:\path\to\image.jpg'); print(PersonDetector().detect(frame))"
 ```
 
-The detector tests are automated; real-image inference was also run during this POC. Video processing and a full AI application entry point do not exist yet, so there is no video-pipeline run command at this stage.
+Run the video processor for a local MP4 (adjust paths and camera ID):
+
+```powershell
+python -c "from ai_engine.video_processor import VideoProcessor; p=VideoProcessor('CAM_01'); print(p.process_video(r'sample-videos\walking.mp4', r'sample-videos\annotated_cam_01.mp4', r'sample-videos\observations_cam_01.json'))"
+```
+
+The report includes processing status, frame and observation counts, processing FPS, dimensions, and an error message on failure. HTTP upload is not part of this command.
 
 ## 13. Completed tasks
 
@@ -167,24 +169,26 @@ The detector tests are automated; real-image inference was also run during this 
 - [x] Real-image inference returned four person detections; a blank-frame inference returned no detections.
 - [x] ByteTrack and BoT-SORT tracker options and camera-isolated tracker instances are covered by AI tests.
 - [x] Tracking demo processed the sample MP4 and saved annotated videos for both tracker options.
-- [x] Camera-scoped observation generation and JSON serialization are implemented and covered by AI unit tests; the backend contract remains proposed.
+- [x] Camera-scoped observation generation and JSON serialization are implemented and covered by AI unit tests; the backend-confirmed core contract is documented.
+- [x] `VideoProcessor` reads prerecorded video, saves annotated output and observations JSON, and reports processing status and metrics.
 
-The inference results above were verified on 2026-12-01. They do not verify tracking, video processing, or backend integration.
+The image-inference results above were verified on 2026-12-01. The tracking and video processor are covered by separate tests; these results do not verify backend integration.
 
 ## 14. Pending tasks
 
-- [ ] Confirm the proposed observation schema with Person 2 and integrate observation delivery with the backend.
+- [ ] Implement a separate HTTP integration layer for `POST /api/observations`.
 - [ ] Add bounded person crop extraction.
 - [ ] Run and record a two-camera end-to-end demonstration.
-- [ ] Consider appearance embeddings only after core acceptance criteria pass.
+- [ ] Confirm `frame_id` and bbox interpretation with Person 2 during integration.
 
 ## 15. Known issues and limitations
 
-- Backend delivery and end-to-end multi-camera integration remain unverified.
-- `walking.mp4` is available for the tracking demo; the two-camera acceptance test has not been run end to end.
-- First-use YOLO weight download requires access to the model host; weights must not be committed.
-- The observation schema and delivery mechanism remain proposed/unconfirmed.
-- A successful detector test does not establish backend, frontend, or system integration status.
+- The video processor writes JSON locally but does not upload it to the backend.
+- `VideoProcessor` calls both `PersonDetector` and `LocalTracker`; the current tracker runs its own YOLO inference, so a frame is inferred twice.
+- `walking.mp4` is available for the single-camera demo; the two-camera acceptance test has not been run end to end.
+- First-use YOLO weight download requires access to the model host when the local weights file is unavailable.
+- Backend upload is confirmed as HTTP `POST /api/observations`; end-to-end backend delivery is not implemented or verified.
+- A successful AI processing run does not establish backend, frontend, or system integration status.
 
 ## 16. Daily progress log
 
@@ -192,7 +196,7 @@ Update this table at the end of each workday. Keep planned work distinct from ve
 
 | Day | Verified progress | Next focus / blockers |
 |---|---|---|
-| 1 — 2026-12-01 | YOLO detection, visualization, camera-specific ByteTrack/BoT-SORT, annotated tracking demo, observation generation, and AI unit tests. | Confirm observation contract with Person 2; integrate with backend and run the two-camera acceptance test. |
+| 1 — 2026-12-01 | YOLO detection, visualization, camera-specific ByteTrack/BoT-SORT, annotated tracking demo, observation generation, and AI unit tests. | Add separate HTTP upload integration and run the two-camera end-to-end acceptance test. |
 | 2 | To be updated by the team. | Tracker, video pipeline, and initial integration. |
 | 3 | To be updated by the team. | Two-camera acceptance run, fixes, and demo readiness. |
 
@@ -203,8 +207,8 @@ Update this table at the end of each workday. Keep planned work distinct from ve
 - [ ] Two prerecorded camera videos are processed independently.
 - [x] Bounding boxes and local IDs are visible in annotated output.
 - [ ] Person crops can be extracted.
-- [ ] Structured observations match the contract confirmed by both developers.
+- [x] Structured observations include confirmed core fields and are JSON serializable.
 - [ ] Backend consumes observations and owns global ID assignment.
 - [ ] Integrated POC runs in the Python 3.11 environment.
 
-Only the image-detection criterion is currently verified. Check off the remaining criteria after recording the corresponding test or demo evidence.
+The single-camera AI processing path and local observation output are tested. Backend upload and the two-camera end-to-end criteria still need evidence before they can be checked off.
