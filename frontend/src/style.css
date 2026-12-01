@@ -44,6 +44,8 @@ body {
   border-radius: 50%;
   margin-right: 8px;
 }
+.system-status--offline { color: #f87171; }
+.status-dot--offline { background: #f87171; }
 
 .dashboard { max-width: 1400px; margin: auto; padding: 38px 5%; }
 .welcome { display: flex; justify-content: space-between; align-items: center; gap: 20px; }

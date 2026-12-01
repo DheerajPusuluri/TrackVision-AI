@@ -25,6 +25,7 @@ function App() {
   const [events, setEvents] = useState<TrackingEvent[]>([]);
   const [activeTracks, setActiveTracks] = useState<unknown[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -48,8 +49,10 @@ function App() {
         setCameras(cameraData.cameras);
         setEvents(eventData.events);
         setActiveTracks(trackData.tracks);
+        setIsBackendConnected(true);
         setError("");
       } catch (err) {
+        setIsBackendConnected(false);
         setError(
           err instanceof Error ? err.message : "Unable to connect to backend"
         );
@@ -75,9 +78,13 @@ function App() {
           </div>
         </div>
 
-        <div className="system-status">
-          <span className="status-dot"></span>
-          BACKEND CONNECTED
+        <div
+          className={`system-status${isBackendConnected ? "" : " system-status--offline"}`}
+        >
+          <span
+            className={`status-dot${isBackendConnected ? "" : " status-dot--offline"}`}
+          ></span>
+          {isBackendConnected ? "BACKEND CONNECTED" : "BACKEND DISCONNECTED"}
         </div>
       </header>
 
