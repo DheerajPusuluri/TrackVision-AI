@@ -34,6 +34,10 @@ ai_engine/
   local_tracker.py
   observation.py
   requirements.txt
+  tests/
+    test_detector.py
+    test_local_tracker.py
+    test_observation.py
   tests/test_detector.py
 backend/
   camera_manager.py
@@ -51,7 +55,7 @@ frontend/
 sample-videos/
 ```
 
-`local_tracker.py` and `observation.py` are currently empty. No `video_processor.py`, crop extractor, or feature extractor is present yet. `sample-videos/` currently contains only `.gitkeep`. Backend/frontend files exist, but their working status and integration are not verified here. `docs/event-contract.md` is an existing placeholder; this handoff does not replace it.
+`local_tracker.py` implements camera-specific ByteTrack and BoT-SORT tracking; `tracking_demo.py` processes a prerecorded video and saves annotated output. `observation.py` converts local tracks into JSON-serializable observations. The proposed observation contract still needs confirmation from both developers. No dedicated `video_processor.py`, crop extractor, or feature extractor is present. Backend/frontend integration is not verified here. `docs/event-contract.md` is an existing placeholder; this handoff does not replace it.
 
 ## 5. Git branching workflow
 
@@ -78,16 +82,16 @@ sample-videos/
 
 ## 7. AI engine architecture
 
-**Implemented:** `PersonDetector` in `ai_engine/detector.py` loads YOLO11n once per instance, requests class ID 0, and returns `Detection` values containing an XYXY box and confidence. Its confidence threshold is configurable.
+**Implemented:** `PersonDetector` in `ai_engine/detector.py` loads YOLO11n once per instance, requests class ID 0, and returns `Detection` values containing an XYXY box and confidence. Its confidence threshold is configurable. `LocalTracker` keeps independent tracker state per camera and supports ByteTrack and experimental BoT-SORT + native ReID. `Observation` converts camera-local tracks into JSON-serializable events.
 
-**Target pipeline (remaining stages are pending):**
+**AI pipeline:**
 
 ```text
 video frame -> person detector -> camera-specific local tracker
-            -> crops / optional appearance feature -> observation
+            -> observation
 ```
 
-Use independent tracker state per camera. A local track ID is meaningful only with its camera ID. Do not assign global IDs in `ai_engine/`.
+Use independent tracker state per camera. A local track ID is meaningful only with its camera ID. `Observation.to_dict()` includes the proposed JSON fields and leaves `appearance_embedding` null; do not assign global IDs in `ai_engine/`.
 
 ## 8. Backend architecture
 
@@ -161,24 +165,23 @@ The detector tests are automated; real-image inference was also run during this 
 - [x] YOLO11n person detector implemented with configurable confidence and invalid-frame checks.
 - [x] Four detector unit tests pass with `unittest`.
 - [x] Real-image inference returned four person detections; a blank-frame inference returned no detections.
+- [x] ByteTrack and BoT-SORT tracker options and camera-isolated tracker instances are covered by AI tests.
+- [x] Tracking demo processed the sample MP4 and saved annotated videos for both tracker options.
+- [x] Camera-scoped observation generation and JSON serialization are implemented and covered by AI unit tests; the backend contract remains proposed.
 
 The inference results above were verified on 2026-12-01. They do not verify tracking, video processing, or backend integration.
 
 ## 14. Pending tasks
 
-- [ ] Implement ByteTrack local tracking and verify IDs persist within a camera.
-- [ ] Ensure separate cameras use independent tracker instances.
-- [ ] Add prerecorded-video processing, annotated output, clean stop, and FPS reporting.
-- [ ] Implement the proposed observation generator after the contract is agreed.
+- [ ] Confirm the proposed observation schema with Person 2 and integrate observation delivery with the backend.
 - [ ] Add bounded person crop extraction.
-- [ ] Integrate observation delivery with Person 2's backend.
 - [ ] Run and record a two-camera end-to-end demonstration.
 - [ ] Consider appearance embeddings only after core acceptance criteria pass.
 
 ## 15. Known issues and limitations
 
-- Only detection is implemented in the AI module; tracking, observations, crops, and video processing remain pending.
-- `sample-videos/` has no video assets yet, so the two-video acceptance test cannot currently run from repository samples.
+- Backend delivery and end-to-end multi-camera integration remain unverified.
+- `walking.mp4` is available for the tracking demo; the two-camera acceptance test has not been run end to end.
 - First-use YOLO weight download requires access to the model host; weights must not be committed.
 - The observation schema and delivery mechanism remain proposed/unconfirmed.
 - A successful detector test does not establish backend, frontend, or system integration status.
@@ -189,16 +192,16 @@ Update this table at the end of each workday. Keep planned work distinct from ve
 
 | Day | Verified progress | Next focus / blockers |
 |---|---|---|
-| 1 — 2026-12-01 | Detector implementation; four unit tests and real-image/blank-frame inference verified. | Implement local tracking; confirm observation contract with Person 2. |
+| 1 — 2026-12-01 | YOLO detection, visualization, camera-specific ByteTrack/BoT-SORT, annotated tracking demo, observation generation, and AI unit tests. | Confirm observation contract with Person 2; integrate with backend and run the two-camera acceptance test. |
 | 2 | To be updated by the team. | Tracker, video pipeline, and initial integration. |
 | 3 | To be updated by the team. | Two-camera acceptance run, fixes, and demo readiness. |
 
 ## 17. Final POC acceptance criteria
 
 - [x] Pretrained YOLO detects people in an image.
-- [ ] ByteTrack maintains camera-specific local IDs.
+- [x] ByteTrack maintains camera-specific local IDs (unit-tested).
 - [ ] Two prerecorded camera videos are processed independently.
-- [ ] Bounding boxes and local IDs are visible in annotated output.
+- [x] Bounding boxes and local IDs are visible in annotated output.
 - [ ] Person crops can be extracted.
 - [ ] Structured observations match the contract confirmed by both developers.
 - [ ] Backend consumes observations and owns global ID assignment.
