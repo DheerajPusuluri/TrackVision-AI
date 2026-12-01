@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "camera_id": "CAM_01",
+    "name": "Entrance Camera",
+    "location": "Main Entrance",
+    "source": null,
+    "status": "offline"
+  },
+  {
+    "camera_id": "CAM_02",
+    "name": "Parking Camera",
+    "location": "Parking Area",
+    "source": null,
+    "status": "offline"
+  },
+  {
+    "camera_id": "CAM_03",
+    "name": "Garden Camera",
+    "location": "Garden",
+    "source": null,
+    "status": "offline"
+  },
+  {
+    "camera_id": "CAM_04",
+    "name": "Exit Camera",
+    "location": "Main Exit",
+    "source": null,
+    "status": "offline"
+  }
+]
