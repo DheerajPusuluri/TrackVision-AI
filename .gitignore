@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Local video assets
+sample-videos/*
+!sample-videos/.gitkeep
