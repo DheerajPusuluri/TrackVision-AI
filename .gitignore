@@ -11,3 +11,4 @@ dist/
 # Local video assets
 sample-videos/*
 !sample-videos/.gitkeep
+backend/uploads/

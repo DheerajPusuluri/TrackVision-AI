@@ -90,7 +90,7 @@ video frame -> person detector -> camera-specific local tracker
 
 ## 8. Backend architecture
 
-Person 2 owns camera orchestration, global ID assignment, final cross-camera association, and frontend integration. The confirmed observation upload endpoint is HTTP `POST /api/observations`; `/ws/events` is for backend-to-client broadcasts, not AI uploads. The video processor does not hardcode a backend URL or implement transmission.
+Person 2 owns camera orchestration, global ID assignment, final cross-camera association, and frontend integration. The confirmed observation upload endpoint is HTTP `POST /api/observations`; `/ws/events` is for backend-to-client broadcasts, not AI uploads. The video processor does not hardcode a backend URL or implement transmission. The backend also accepts uploaded video at `POST /api/cameras/upload` and RTSP/RTSPS sources at `POST /api/cameras/live`, and runs per-camera tracking. Uploaded videos use range-enabled HTML video playback in All Feeds and a single target player in Follow Target. Global IDs are created from a selected local track; high-confidence appearance matches are linked automatically, while ambiguous matches can be manually confirmed.
 
 ## 9. Observation JSON contract
 
@@ -171,24 +171,36 @@ The report includes processing status, frame and observation counts, processing 
 - [x] Tracking demo processed the sample MP4 and saved annotated videos for both tracker options.
 - [x] Camera-scoped observation generation and JSON serialization are implemented and covered by AI unit tests; the backend-confirmed core contract is documented.
 - [x] `VideoProcessor` reads prerecorded video, saves annotated output and observations JSON, and reports processing status and metrics.
+- [x] Backend feed API accepts uploaded videos and RTSP/RTSPS URLs; per-camera workers stream YOLO/ByteTrack annotations to the dashboard.
+- [x] Dashboard shows only configured feeds and synchronizes person highlighting by Global Track ID.
+- [x] Uploaded-video players support seeking, play/pause, fullscreen, and video-relative detection overlays.
+- [x] Follow Target provides one player and one timeline across observed target segments, ordered by global association order.
+- [x] Ambiguous appearance matches are not automatically linked; manual association remains available.
+- [x] Two uploaded camera feeds were processed and manually associated through the API using `test_video.mp4` (verified 2026-12-02).
 
-The image-inference results above were verified on 2026-12-01. The tracking and video processor are covered by separate tests; these results do not verify backend integration.
+The image-inference results above were verified on 2026-12-01. The uploaded-video integration was verified on 2026-12-02. Backend unit tests cover range responses, history segments, timeline order/status, and conservative appearance matching; the frontend production build passes. Browser interaction with the new uploaded-video players and automatic handoff still needs verification. A physical RTSP camera has not been verified.
 
 ## 14. Pending tasks
 
 - [ ] Implement a separate HTTP integration layer for `POST /api/observations`.
 - [ ] Add bounded person crop extraction.
-- [ ] Run and record a two-camera end-to-end demonstration.
+- [ ] Verify and record browser playback, seeking, fullscreen, Global Track ID synchronization, and a multi-segment Follow Target handoff using distinct recordings.
+- [ ] Verify and record a physical RTSP source.
 - [ ] Confirm `frame_id` and bbox interpretation with Person 2 during integration.
 
 ## 15. Known issues and limitations
 
 - The video processor writes JSON locally but does not upload it to the backend.
 - `VideoProcessor` calls both `PersonDetector` and `LocalTracker`; the current tracker runs its own YOLO inference, so a frame is inferred twice.
-- `walking.mp4` is available for the single-camera demo; the two-camera acceptance test has not been run end to end.
+- `walking.mp4` is available for the single-camera demo. Two uploaded feeds using the same recording were verified; distinct recordings and physical RTSP cameras still need testing.
 - First-use YOLO weight download requires access to the model host when the local weights file is unavailable.
-- Backend upload is confirmed as HTTP `POST /api/observations`; end-to-end backend delivery is not implemented or verified.
-- A successful AI processing run does not establish backend, frontend, or system integration status.
+- The standalone `VideoProcessor` still writes observation JSON locally; it does not post per-frame observations to `POST /api/observations`.
+- Camera-feed registrations and manual cross-camera associations are in memory. Uploaded source files remain under the ignored `backend/uploads/` directory.
+- Appearance matching uses upper/lower clothing-color histograms, not a trained ReID model or identity verification. Similar outfits can cause false matches; changed lighting or viewpoints can leave true matches unresolved.
+- Uploaded-video tracking history is sampled at approximately 0.2-second intervals. Detection overlays and segment boundaries therefore have that sampling granularity.
+- Follow Target orders matched segments by Global Track ID association order and uses video-relative positions. It does not establish synchronized real-world camera handoff times; transitions are best-effort.
+- RTSP previews remain live MJPEG feeds; the unified seekable timeline applies to uploaded recordings.
+- A successful feed API test does not verify physical camera connectivity or the full frontend interaction on a deployed system.
 
 ## 16. Daily progress log
 
@@ -197,18 +209,21 @@ Update this table at the end of each workday. Keep planned work distinct from ve
 | Day | Verified progress | Next focus / blockers |
 |---|---|---|
 | 1 — 2026-12-01 | YOLO detection, visualization, camera-specific ByteTrack/BoT-SORT, annotated tracking demo, observation generation, and AI unit tests. | Add separate HTTP upload integration and run the two-camera end-to-end acceptance test. |
-| 2 | To be updated by the team. | Tracker, video pipeline, and initial integration. |
+| 2 — 2026-12-02 | Added frontend upload and RTSP feed controls, backend per-camera processing, conservative appearance matching, independent uploaded-video playback, Global Track ID selection synchronization, and the single-player target timeline. Backend unit tests and frontend production build pass; two uploaded feeds were previously verified through the API. | Browser acceptance test with distinct recordings and physical RTSP; connect standalone observation generation to the API. |
 | 3 | To be updated by the team. | Two-camera acceptance run, fixes, and demo readiness. |
 
 ## 17. Final POC acceptance criteria
 
 - [x] Pretrained YOLO detects people in an image.
 - [x] ByteTrack maintains camera-specific local IDs (unit-tested).
-- [ ] Two prerecorded camera videos are processed independently.
+- [x] Two uploaded camera feeds were processed independently and manually associated through the backend API.
+- [x] All Feeds uploaded-video player controls and range seeking are implemented; API range behavior is unit-tested.
+- [x] Follow Target uses one player and a continuous timeline of observed segments, with unsynchronized video-relative positions.
+- [x] Global Track ID matching and highlighting are synchronized across associated feeds.
 - [x] Bounding boxes and local IDs are visible in annotated output.
 - [ ] Person crops can be extracted.
 - [x] Structured observations include confirmed core fields and are JSON serializable.
 - [ ] Backend consumes observations and owns global ID assignment.
 - [ ] Integrated POC runs in the Python 3.11 environment.
 
-The single-camera AI processing path and local observation output are tested. Backend upload and the two-camera end-to-end criteria still need evidence before they can be checked off.
+Uploaded-video feed processing and manual identity association were verified through the backend API. Standalone observation delivery, person crops, physical RTSP camera input, and the complete frontend workflow still need verification.

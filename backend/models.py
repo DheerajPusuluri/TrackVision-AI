@@ -14,6 +14,8 @@ class Camera(BaseModel):
     location: str
     source: Optional[str] = None
     status: str = "offline"
+    input_type: Literal["unconfigured", "upload", "rtsp"] = "unconfigured"
+    error: Optional[str] = None
 
 
 class ObservationEvent(BaseModel):
@@ -38,3 +40,19 @@ class CameraSwitchEvent(BaseModel):
 
 class TrackSelection(BaseModel):
     global_track_id: str
+
+
+class LocalTrackSelection(BaseModel):
+    camera_id: str
+    local_track_id: int
+
+
+class TrackAssociation(LocalTrackSelection):
+    global_track_id: str
+
+
+class LiveCameraRequest(BaseModel):
+    camera_id: Optional[str] = None
+    name: str
+    location: str = ""
+    source_url: str

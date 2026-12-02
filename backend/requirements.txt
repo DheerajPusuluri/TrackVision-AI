@@ -3,3 +3,6 @@ uvicorn[standard]
 opencv-python
 numpy
 websockets
+python-multipart
+ultralytics
+lap>=0.5.12
